@@ -4,719 +4,551 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>LAST SURVIVOR - The Apocalypse</title>
+<title>LAST SURVIVOR - Apocalypse</title>
 <style>
 *{box-sizing:border-box}
-body{
- margin:0;background:#101014;color:white;
- font-family:Arial,sans-serif;text-align:center;
- user-select:none;overflow-x:hidden
-}
-header{padding:12px;background:#19191f;border-bottom:2px solid #a33}
-h1{margin:5px;color:#e45b42;letter-spacing:2px}
-p{color:#bbb}
-#gamebox{width:100%;max-width:950px;margin:12px auto;padding:8px}
-canvas{
- width:100%;height:auto;display:block;
- background:#29252a;border:3px solid #555;
- border-radius:8px;image-rendering:pixelated
-}
-#hud{
- display:flex;justify-content:space-around;flex-wrap:wrap;
- gap:8px;padding:12px;background:#202027;
- border-radius:8px;margin-bottom:8px
-}
-.stat{font-weight:bold;color:#f4b15c}
-#message{
- min-height:35px;padding:8px;color:#ffd27c;font-weight:bold
-}
-#start{
- background:#9c302c;color:white;border:0;
- padding:15px 28px;border-radius:8px;
- font-size:18px;font-weight:bold;cursor:pointer
-}
-#controls{
- display:flex;justify-content:space-between;
- align-items:center;gap:15px;max-width:700px;
- margin:12px auto;padding:8px
-}
-.group{display:flex;gap:10px}
-.control{
- width:65px;height:60px;border:2px solid #777;
- border-radius:12px;background:#292932;color:white;
- font-size:24px;font-weight:bold;touch-action:none
-}
-.control:active{background:#a33}
-#help{font-size:13px;color:#aaa;padding:10px}
-@media(min-width:800px){
- #controls{opacity:.75}
-}
+body{margin:0;background:#090d10;color:white;font-family:Arial,sans-serif;text-align:center}
+h1{color:#e53935;text-shadow:0 0 12px #b71c1c;margin:12px 0}
+#hud{display:flex;justify-content:space-around;flex-wrap:wrap;gap:8px;padding:8px;background:#171d20;font-weight:bold}
+#game{width:100%;max-width:950px;height:auto;border:3px solid #555;background:#202a30;display:block;margin:auto;touch-action:none}
+#menu{padding:12px}
+button{background:#a51e1e;color:white;border:0;border-radius:8px;padding:13px 18px;font-size:16px;font-weight:bold;margin:5px}
+button:active{background:#ef4444}
+#controls{display:flex;justify-content:space-around;max-width:700px;margin:10px auto;gap:5px}
+#controls button{flex:1;min-width:0;padding:18px 4px;font-size:19px;touch-action:none}
+#message{min-height:25px;color:#ffd54f;font-weight:bold}
+small{color:#aaa}
 </style>
 </head>
 <body>
-
-<header>
-<h1>☠ LAST SURVIVOR</h1>
-<p>THE APOCALYPSE — Sobreviva aos mortos</p>
-</header>
-
-<div id="gamebox">
+<h1>LAST SURVIVOR</h1>
 <div id="hud">
-<div class="stat">❤️ Vida: <span id="life">3</span></div>
-<div class="stat">🔫 Munição: ∞</div>
-<div class="stat">🧟 Zumbis: <span id="kills">0</span></div>
-<div class="stat">🏚️ Fase: <span id="stage">1/5</span></div>
+<span id="phase">FASE 1</span>
+<span id="life">VIDA: ♥♥♥</span>
+<span id="kills">ELIMINADOS: 0</span>
+<span id="enemy">INIMIGOS: 0</span>
 </div>
-
 <canvas id="game" width="900" height="500"></canvas>
-
-<div id="message">O mundo acabou. Sua sobrevivência começa agora.</div>
-<button id="start" onclick="startGame()">INICIAR JOGO</button>
-
+<div id="menu">
+<div id="message">O apocalipse começou. Sobreviva!</div>
+<button id="mainButton" onclick="startGame()">INICIAR JOGO</button>
+</div>
 <div id="controls">
- <div class="group">
-  <button class="control" id="left">◀</button>
-  <button class="control" id="right">▶</button>
- </div>
- <div class="group">
-  <button class="control" id="jump">⬆</button>
-  <button class="control" id="shoot">🔫</button>
- </div>
+<button id="left">◀</button>
+<button id="right">▶</button>
+<button id="jump">⬆ PULAR</button>
+<button id="shoot">🔫 ATIRAR</button>
 </div>
-
-<div id="help">
-Computador: setas ou A/D para andar, ESPAÇO para pular e J para atirar.
-<br>Celular: use os botões na tela.
-</div>
-</div>
+<small>Computador: A/D ou setas para andar, Espaço para pular e J para atirar.</small>
 
 <script>
 const canvas=document.getElementById("game");
 const ctx=canvas.getContext("2d");
-const W=canvas.width,H=canvas.height;
-
-let running=false,gameOver=false,won=false;
-let level=0,kills=0,camera=0;
-let player,bullets=[],zombies=[],platforms=[];
-let boss=null,door=0;
-let keys={left:false,right:false,shoot:false};
+const W=900,H=500;
+let level=0,kills=0,running=false,gameOver=false,won=false;
+let player, zombies=[],bullets=[],barrels=[],gases=[],particles=[];
+let camera=0,door=0,boss=null,frame=0;
+let keys={},touch={left:false,right:false,shoot:false};
 let jumpRequest=false;
-let lastShot=0,invulnerable=0;
+let rain=[];
+for(let i=0;i<100;i++)rain.push({x:Math.random()*W,y:Math.random()*H,s:3+Math.random()*5});
 
 const levels=[
- {length:2100,z:3,speed:1.0,name:"A CIDADE MORTA"},
- {length:2300,z:5,speed:1.25,name:"RUAS DO INFERNO"},
- {length:2500,z:7,speed:1.5,name:"ZONA CONTAMINADA"},
- {length:2700,z:9,speed:1.8,name:"O ÚLTIMO REFÚGIO"},
- {length:2900,z:7,speed:2.0,name:"O REI DOS MORTOS"}
+ {name:"A CIDADE MORTA",length:2200,count:5,speed:1.15},
+ {name:"RUAS DO INFERNO",length:2450,count:8,speed:1.4},
+ {name:"ZONA CONTAMINADA",length:2700,count:11,speed:1.65},
+ {name:"O ÚLTIMO REFÚGIO",length:3000,count:14,speed:1.9},
+ {name:"O REI DOS MORTOS",length:3200,count:12,speed:2.1}
 ];
 
 function makeLevel(){
- let L=levels[level];
- platforms=[
-  {x:0,y:440,w:L.length,h:60},
-  {x:280,y:365,w:150,h:18},
-  {x:570,y:325,w:170,h:18},
-  {x:900,y:375,w:160,h:18},
-  {x:1220,y:335,w:180,h:18},
-  {x:1580,y:370,w:170,h:18},
-  {x:1900,y:320,w:180,h:18}
- ];
- player={x:55,y:350,w:34,h:48,vx:0,vy:0,hp:3,face:1,ground:false};
- bullets=[];zombies=[];boss=null;
- door=L.length-90;
-
- for(let i=0;i<L.z;i++){
-  zombies.push({
-   x:400+i*(L.length-650)/Math.max(1,L.z-1),
-   y:392,w:34,h:48,
-   hp:1,speed:L.speed*(0.7+Math.random()*0.5),
-   alive:true,dir:-1
-  });
+ const hp=player?player.hp:3;
+ player={x:70,y:350,w:32,h:48,vx:0,vy:0,hp:hp,ground:false,face:1,inv:0};
+ zombies=[];bullets=[];barrels=[];gases=[];particles=[];
+ camera=0;door=levels[level].length-100;
+ boss=null;
+ for(let i=0;i<levels[level].count;i++)spawnZombie(450+i*(levels[level].length-600)/levels[level].count);
+ for(let i=0;i<3+level;i++){
+  barrels.push({x:650+i*570,y:402,r:19,alive:true});
+ }
+ for(let i=0;i<2+level;i++){
+  gases.push({x:850+i*650,y:390,w:100,h:50,phase:Math.random()*100});
  }
  if(level===4){
-  boss={x:2050,y:330,w:100,h:110,hp:12,maxHp:12,speed:1.25,alive:true};
+  boss={x:door-230,y:325,w:75,h:115,hp:25,maxHp:25,vx:0,vy:0,ground:false,jump:0,attack:0};
  }
- camera=0;
  updateHUD();
+}
+
+function spawnZombie(x){
+ let types=["normal","normal","runner"];
+ if(level>=1)types.push("jumper");
+ if(level>=2)types.push("armored");
+ if(level>=3)types.push("runner","jumper");
+ const type=types[Math.floor(Math.random()*types.length)];
+ const z={x:x,y:392,w:type==="armored"?42:34,h:48,hp:type==="armored"?4:1,
+ type:type,vx:0,vy:0,ground:true,attack:0,jumpTimer:50+Math.random()*100,alive:true};
+ zombies.push(z);
 }
 
 function updateHUD(){
- document.getElementById("life").textContent=player?player.hp:3;
- document.getElementById("kills").textContent=kills;
- document.getElementById("stage").textContent=(level+1)+"/5";
+ document.getElementById("phase").textContent="FASE "+(level+1)+" - "+levels[level].name;
+ document.getElementById("life").textContent="VIDA: "+"♥".repeat(Math.max(0,player.hp));
+ document.getElementById("kills").textContent="ELIMINADOS: "+kills;
+ document.getElementById("enemy").textContent="INIMIGOS: "+zombies.filter(z=>z.alive).length+(boss&&boss.hp>0?" + CHEFÃO":"");
 }
 
-function rect(x,y,w,h,color){
- ctx.fillStyle=color;
- ctx.fillRect(Math.round(x-camera),y,w,h);
-}
-
-function drawBackground(){
- let sky=ctx.createLinearGradient(0,0,0,H);
- sky.addColorStop(0,"#292b3c");
- sky.addColorStop(0.65,"#725044");
- sky.addColorStop(1,"#282126");
- ctx.fillStyle=sky;
- ctx.fillRect(0,0,W,H);
-
- // Sol vermelho
- ctx.fillStyle="#d46b48";
- ctx.beginPath();
- ctx.arc(720,105,48,0,Math.PI*2);
- ctx.fill();
-
- // Prédios destruídos
- for(let i=0;i<18;i++){
-  let x=i*180-camera*0.35;
-  x=((x%3300)+3300)%3300-100;
-  let h=130+(i*47%160);
-
-  ctx.fillStyle=i%2?"#25252d":"#303039";
-  ctx.fillRect(x,440-h,100,h);
-
-  ctx.fillStyle="#171820";
-  for(let j=0;j<4;j++){
-   for(let k=0;k<3;k++){
-    if((i+j+k)%3!==0){
-     ctx.fillRect(x+12+j*22,440-h+18+k*35,10,16);
-    }
-   }
-  }
-
-  ctx.fillStyle="#171820";
-  ctx.fillRect(x+65,440-h-15,20,15);
+function startGame(){
+ if(gameOver||won){
+  level=0;kills=0;gameOver=false;won=false;
+  player=null;makeLevel();
  }
-
- // Montanhas e fumaça
- ctx.fillStyle="#30272b";
- for(let i=0;i<9;i++){
-  ctx.beginPath();
-  ctx.arc(i*140-camera*0.18,430,65+i%3*15,Math.PI,0);
-  ctx.fill();
- }
-}
-
-function drawGround(){
- ctx.fillStyle="#39383a";
- ctx.fillRect(0,440,W,60);
-
- ctx.fillStyle="#77706b";
- for(let i=0;i<20;i++){
-  let x=((i*90-camera)%W+W)%W;
-  ctx.fillRect(x,475,35,3);
- }
-
- platforms.slice(1).forEach(p=>{
-  ctx.fillStyle="#555052";
-  ctx.fillRect(p.x-camera,p.y,p.w,p.h);
-  ctx.fillStyle="#77716b";
-  ctx.fillRect(p.x-camera,p.y,p.w,5);
- });
-
- // Escombros
- for(let i=0;i<15;i++){
-  let x=(i*137-camera*1.1)%W;
-  if(x<0)x+=W;
-  ctx.fillStyle="#4b4140";
-  ctx.fillRect(x,425,18,15);
- }
-}
-
-function drawPlayer(){
- let x=player.x-camera,y=player.y;
-
- ctx.save();
-
- if(player.face<0){
-  ctx.translate(x+player.w,y);
-  ctx.scale(-1,1);
-  x=0;y=0;
- }
-
- // Pernas
- ctx.fillStyle="#292d35";
- ctx.fillRect(x+7,y+31,9,17);
- ctx.fillRect(x+20,y+31,9,17);
-
- // Corpo
- ctx.fillStyle="#405c45";
- ctx.fillRect(x+5,y+15,25,20);
-
- // Cabeça
- ctx.fillStyle="#d5a27c";
- ctx.fillRect(x+9,y+1,19,17);
-
- // Cabelo
- ctx.fillStyle="#392c29";
- ctx.fillRect(x+8,y,21,6);
-
- // Olho
- ctx.fillStyle="#111";
- ctx.fillRect(x+22,y+8,3,3);
-
- // Pistola
- ctx.fillStyle="#777";
- ctx.fillRect(x+26,y+20,15,6);
- ctx.fillStyle="#292929";
- ctx.fillRect(x+33,y+25,6,7);
-
- ctx.restore();
-}
-
-function drawZombie(z){
- let x=z.x-camera,y=z.y;
-
- ctx.fillStyle="#59734c";
- ctx.fillRect(x+5,y+10,25,25);
-
- ctx.fillStyle="#9a9c75";
- ctx.fillRect(x+8,y,19,17);
-
- ctx.fillStyle="#d33";
- ctx.fillRect(x+11,y+6,4,4);
- ctx.fillRect(x+22,y+6,4,4);
-
- ctx.fillStyle="#333";
- ctx.fillRect(x+5,y+35,10,13);
- ctx.fillRect(x+22,y+35,10,13);
-
- ctx.fillStyle="#47563c";
- ctx.fillRect(x-7,y+19,12,7);
- ctx.fillRect(x+28,y+19,12,7);
-}
-
-function drawBoss(){
- if(!boss||!boss.alive)return;
-
- let x=boss.x-camera,y=boss.y;
-
- ctx.fillStyle="#253d2b";
- ctx.fillRect(x+10,y+25,80,85);
-
- ctx.fillStyle="#637a48";
- ctx.fillRect(x+17,y,65,48);
-
- ctx.fillStyle="#d22";
- ctx.fillRect(x+27,y+15,12,10);
- ctx.fillRect(x+60,y+15,12,10);
-
- ctx.fillStyle="#161616";
- ctx.fillRect(x+32,y+33,35,8);
-
- ctx.fillStyle="#253d2b";
- ctx.fillRect(x-10,y+45,25,17);
- ctx.fillRect(x+78,y+45,25,17);
-
- ctx.fillStyle="#171717";
- ctx.fillRect(x+20,y+90,22,20);
- ctx.fillRect(x+62,y+90,22,20);
-
- // Barra de vida do chefão
- ctx.fillStyle="#333";
- ctx.fillRect(x-5,y-20,110,10);
-
- ctx.fillStyle="#e33";
- ctx.fillRect(x-5,y-20,110*(boss.hp/boss.maxHp),10);
-}
-
-function shoot(){
- if(!running||gameOver||won)return;
-
- let now=Date.now();
- if(now-lastShot<280)return;
-
- lastShot=now;
-
- bullets.push({
-  x:player.face>0?player.x+player.w:player.x-12,
-  y:player.y+22,
-  w:13,h:5,
-  vx:player.face*9
- });
+ running=true;
+ document.getElementById("mainButton").style.display="none";
+ document.getElementById("message").textContent="Sobreviva e encontre a saída!";
 }
 
 function hurt(){
- if(invulnerable>0)return;
-
+ if(player.inv>0||!running)return;
  player.hp--;
- invulnerable=85;
+ player.inv=90;
  updateHUD();
-
  if(player.hp<=0){
-  running=false;
-  gameOver=true;
-
-  document.getElementById("message").textContent=
-   "VOCÊ FOI DERROTADO. O APOCALIPSE VENCEU.";
-
-  document.getElementById("start").textContent=
-   "TENTAR NOVAMENTE";
-
-  document.getElementById("start").style.display="inline-block";
- }
-}
-
-function update(){
- if(!running)return;
-
- let L=levels[level];
-
- // Movimento
- player.vx=0;
-
- if(keys.left){
-  player.vx=-4;
-  player.face=-1;
- }
-
- if(keys.right){
-  player.vx=4;
-  player.face=1;
- }
-
- player.x+=player.vx;
- player.x=Math.max(0,Math.min(L.length-player.w,player.x));
-
- // Gravidade
- player.vy+=0.55;
- if(player.vy>12)player.vy=12;
-
- let oldY=player.y;
- player.y+=player.vy;
- player.ground=false;
-
- // Chão
- if(player.y+player.h>=440){
-  player.y=440-player.h;
-  player.vy=0;
-  player.ground=true;
- }
-
- // Plataformas
- platforms.slice(1).forEach(p=>{
-  if(player.x+player.w>p.x&&
-     player.x<p.x+p.w&&
-     oldY+player.h<=p.y&&
-     player.y+player.h>=p.y&&
-     player.vy>=0){
-
-   player.y=p.y-player.h;
-   player.vy=0;
-   player.ground=true;
-  }
- });
-
- // Pulo
- if(jumpRequest&&player.ground){
-  player.vy=-11.5;
-  player.ground=false;
- }
-
- jumpRequest=false;
-
- // Disparos
- if(keys.shoot)shoot();
-
- bullets.forEach(b=>b.x+=b.vx);
-
- bullets=bullets.filter(b=>
-  b.x>camera-50&&b.x<camera+W+50
- );
-
- // Zumbis
- zombies.forEach(z=>{
-  if(!z.alive)return;
-
-  if(Math.abs(player.x-z.x)<450){
-   z.x+=player.x<z.x?-z.speed:z.speed;
-  }else{
-   z.x+=z.dir*z.speed*0.4;
-  }
-
-  if(z.x<0||z.x>L.length-40)z.dir*=-1;
-
-  // Ataque do zumbi
-  if(player.x<z.x+z.w&&
-     player.x+player.w>z.x&&
-     player.y<z.y+z.h&&
-     player.y+player.h>z.y){
-   hurt();
-  }
-
-  // Tiro acerta zumbi
-  bullets.forEach(b=>{
-   if(z.alive&&
-      b.x<z.x+z.w&&
-      b.x+b.w>z.x&&
-      b.y<z.y+z.h&&
-      b.y+b.h>z.y){
-
-    z.alive=false;
-    b.x=-1000;
-    kills++;
-    updateHUD();
-   }
-  });
- });
-
- // Chefão da quinta fase
- if(boss&&boss.alive){
-
-  if(Math.abs(player.x-boss.x)<500){
-   boss.x+=player.x<boss.x?-boss.speed:boss.speed;
-  }
-
-  if(player.x<boss.x+boss.w&&
-     player.x+player.w>boss.x&&
-     player.y<boss.y+boss.h&&
-     player.y+player.h>boss.y){
-   hurt();
-  }
-
-  bullets.forEach(b=>{
-   if(boss.alive&&
-      b.x<boss.x+boss.w&&
-      b.x+b.w>boss.x&&
-      b.y<boss.y+boss.h&&
-      b.y+b.h>boss.y){
-
-    boss.hp--;
-    b.x=-1000;
-
-    if(boss.hp<=0){
-     boss.alive=false;
-     kills+=5;
-     updateHUD();
-
-     document.getElementById("message").textContent=
-      "O REI DOS MORTOS FOI DERROTADO!";
-    }
-   }
-  });
- }
-
- if(invulnerable>0)invulnerable--;
-
- // Câmera
- camera=Math.max(0,Math.min(L.length-W,player.x-W*0.38));
-
- // Saída da fase
- if(player.x>=door-15&&(!boss||!boss.alive)){
-  nextLevel();
+  running=false;gameOver=true;
+  document.getElementById("message").textContent="VOCÊ FOI DEVORADO!";
+  document.getElementById("mainButton").textContent="TENTAR NOVAMENTE";
+  document.getElementById("mainButton").style.display="inline-block";
  }
 }
 
 function nextLevel(){
  running=false;
-
  if(level===4){
   won=true;
-  document.getElementById("message").textContent=
-   "🏆 VOCÊ DERROTOU O REI DOS MORTOS! A HUMANIDADE TEM UMA CHANCE!";
-
-  document.getElementById("start").textContent="JOGAR NOVAMENTE";
-  document.getElementById("start").style.display="inline-block";
+  document.getElementById("message").textContent="VOCÊ DERROTOU O REI DOS MORTOS! HUMANIDADE SALVA!";
+  document.getElementById("mainButton").textContent="JOGAR NOVAMENTE";
+  document.getElementById("mainButton").style.display="inline-block";
   return;
  }
-
  level++;
  makeLevel();
-
- document.getElementById("message").textContent=
-  "FASE "+(level+1)+": "+levels[level].name;
-
- document.getElementById("start").textContent="CONTINUAR";
- document.getElementById("start").style.display="inline-block";
+ document.getElementById("message").textContent="FASE CONCLUÍDA! Prepare-se para algo pior...";
+ document.getElementById("mainButton").textContent="CONTINUAR";
+ document.getElementById("mainButton").style.display="inline-block";
 }
 
-function draw(){
- ctx.clearRect(0,0,W,H);
+function rect(x,y,w,h,color){
+ ctx.fillStyle=color;
+ ctx.fillRect(Math.floor(x),Math.floor(y),w,h);
+}
 
- drawBackground();
- drawGround();
-
- // Porta de saída
- let dx=door-camera;
-
- ctx.fillStyle="#16151a";
- ctx.fillRect(dx,345,45,95);
-
- ctx.fillStyle="#e5a44e";
- ctx.fillRect(dx+5,350,35,85);
-
- ctx.fillStyle="#30201b";
- ctx.fillRect(dx+12,360,21,75);
-
- ctx.fillStyle="#fff0a0";
- ctx.font="12px Arial";
- ctx.fillText("SAÍDA",dx-3,335);
-
- // Zumbis
- zombies.forEach(z=>{
-  if(z.alive)drawZombie(z);
- });
-
- // Chefão
- drawBoss();
-
- // Tiros
- bullets.forEach(b=>{
-  ctx.fillStyle="#ffd15a";
-  ctx.fillRect(b.x-camera,b.y,b.w,b.h);
-
-  ctx.fillStyle="#fff5bd";
-  ctx.fillRect(b.x-camera+2,b.y+1,5,2);
- });
-
- // Personagem
- if(player&&!(invulnerable>0&&Math.floor(Date.now()/100)%2===0)){
-  drawPlayer();
- }
-
- // Nome do chefão
- if(boss&&boss.alive){
-  ctx.fillStyle="#fff";
-  ctx.font="bold 16px Arial";
-  ctx.fillText("CHEFÃO: REI DOS MORTOS",W/2-115,30);
- }
-
- // Nome da fase
- ctx.fillStyle="#fff";
- ctx.font="bold 15px Arial";
- ctx.fillText(levels[level].name,15,25);
-
- // Escuridão nas bordas
- let shade=ctx.createRadialGradient(W/2,H/2,100,W/2,H/2,600);
- shade.addColorStop(0,"rgba(0,0,0,0)");
- shade.addColorStop(1,"rgba(0,0,0,0.35)");
-
- ctx.fillStyle=shade;
+function drawBackground(){
+ let sky=ctx.createLinearGradient(0,0,0,H);
+ sky.addColorStop(0,"#101b25");
+ sky.addColorStop(1,"#55413a");
+ ctx.fillStyle=sky;
  ctx.fillRect(0,0,W,H);
 
- // Game over
- if(gameOver){
-  ctx.fillStyle="rgba(0,0,0,0.65)";
-  ctx.fillRect(0,0,W,H);
+ // Lua vermelha
+ ctx.fillStyle="#9c2929";
+ ctx.beginPath();ctx.arc(720,100,45,0,Math.PI*2);ctx.fill();
 
-  ctx.fillStyle="#ff5555";
-  ctx.font="bold 42px Arial";
-  ctx.textAlign="center";
-  ctx.fillText("GAME OVER",W/2,H/2);
-  ctx.textAlign="left";
+ // Prédios destruídos
+ for(let i=0;i<18;i++){
+  let bx=i*190-camera*.45;
+  bx=((bx%(3500)+3500)%3500)-100;
+  let bh=130+(i*47%140);
+  rect(bx,440-bh,130,bh,"#22282c");
+  rect(bx+12,450-bh,20,24,"#d18b43");
+  rect(bx+52,450-bh,20,24,"#11191e");
+  rect(bx+92,450-bh,20,24,"#d18b43");
+  rect(bx+30,440-bh-12,70,12,"#151a1d");
+  if(i%3===0)rect(bx+100,440-bh-30,20,30,"#252b30");
  }
-
- // Vitória
- if(won){
-  ctx.fillStyle="rgba(0,0,0,0.72)";
-  ctx.fillRect(0,0,W,H);
-
-  ctx.fillStyle="#ffd36b";
-  ctx.font="bold 38px Arial";
-  ctx.textAlign="center";
-  ctx.fillText("VOCÊ SOBREVIVEU!",W/2,H/2-15);
-
-  ctx.fillStyle="white";
-  ctx.font="20px Arial";
-  ctx.fillText("O REI DOS MORTOS FOI DESTRUÍDO",W/2,H/2+25);
-
-  ctx.textAlign="left";
+ // Silhuetas distantes
+ for(let i=0;i<12;i++){
+  let x=((i*280-camera*.2)%3000+3000)%3000;
+  rect(x,390,45,50,"#303638");
  }
 }
 
-function startGame(){
- if(gameOver||won){
-  level=0;
-  kills=0;
-  gameOver=false;
-  won=false;
-  makeLevel();
+function drawGround(){
+ rect(0,440,W,60,"#252b2a");
+ rect(0,440,W,5,"#62614c");
+ for(let i=0;i<45;i++){
+  let x=((i*80-camera)%W+W)%W;
+  rect(x,455+(i%3)*10,35,3,"#42423b");
  }
+ // rachaduras
+ ctx.strokeStyle="#111";ctx.lineWidth=2;
+ for(let i=0;i<12;i++){
+  let x=((i*130-camera)%W+W)%W;
+  ctx.beginPath();ctx.moveTo(x,443);ctx.lineTo(x+12,452);ctx.lineTo(x+5,460);ctx.stroke();
+ }
+}
 
- running=true;
+function drawPlayer(){
+ if(player.inv>0&&Math.floor(frame/5)%2===0)return;
+ let x=player.x-camera,y=player.y;
+ ctx.save();
+ if(player.face<0){ctx.translate(x+player.w,y);ctx.scale(-1,1);}else{ctx.translate(x,y);}
+ // pernas
+ rect(5,33,9,15,"#242b32");
+ rect(19,33,9,15,"#242b32");
+ // botas
+ rect(3,44,13,5,"#111");
+ rect(18,44,13,5,"#111");
+ // corpo
+ rect(5,14,24,22,"#344b43");
+ rect(7,16,20,13,"#596b55");
+ // mochila
+ rect(0,18,7,17,"#55402c");
+ // cabeça
+ rect(8,0,18,16,"#d2a17c");
+ rect(7,0,20,5,"#342d29");
+ // olhos
+ rect(21,7,3,3,"#111");
+ // braço e pistola
+ rect(23,19,10,6,"#d2a17c");
+ rect(30,17,16,5,"#252b31");
+ rect(43,18,7,3,"#111");
+ ctx.restore();
+}
 
- document.getElementById("start").style.display="none";
- document.getElementById("message").textContent=
-  "Sobreviva e encontre a saída!";
+function drawZombie(z){
+ let x=z.x-camera,y=z.y;
+ ctx.save();
+ if(z.vx<0){ctx.translate(x+z.w,y);ctx.scale(-1,1);x=0;y=0;}
+ else{x=0;y=0;ctx.translate(z.x-camera,z.y);}
+ let body=z.type==="armored"?"#46545a":z.type==="runner"?"#8d3934":z.type==="jumper"?"#777d42":"#647b48";
+ rect(7,17,z.w-10,25,body);
+ rect(8,2,z.w-12,19,"#81916a");
+ rect(10,9,4,4,"#d22");
+ rect(22,9,4,4,"#d22");
+ rect(7,38,9,12,"#353b35");
+ rect(22,38,9,12,"#353b35");
+ rect(0,23,10,6,body);
+ rect(z.w-8,23,14,6,body);
+ if(z.type==="armored"){
+  rect(5,15,z.w-5,8,"#a3a9a8");
+  rect(5,2,25,5,"#333");
+ }
+ if(z.type==="runner")rect(5,0,25,5,"#442");
+ if(z.type==="jumper")rect(8,-3,20,6,"#9b9b4d");
+ ctx.restore();
+ // vida dos blindados
+ if(z.type==="armored"&&z.hp>0){
+  rect(z.x-camera,z.y-8,z.w,4,"#333");
+  rect(z.x-camera,z.y-8,z.w*z.hp/4,4,"#e6b43c");
+ }
+}
 
+function drawBoss(){
+ if(!boss||boss.hp<=0)return;
+ let x=boss.x-camera,y=boss.y;
+ rect(x+8,y+25,60,85,"#384b43");
+ rect(x+5,y,65,45,"#617b54");
+ rect(x+17,y+14,10,9,"#ff1717");
+ rect(x+48,y+14,10,9,"#ff1717");
+ rect(x+15,y+45,55,12,"#20251f");
+ rect(x+8,y+85,22,30,"#20251f");
+ rect(x+48,y+85,22,30,"#20251f");
+ rect(x-12,y+48,20,13,"#617b54");
+ rect(x+65,y+48,20,13,"#617b54");
+ rect(W/2-130,20,260,16,"#333");
+ rect(W/2-130,20,260*boss.hp/boss.maxHp,16,"#c62828");
+ ctx.strokeStyle="white";ctx.strokeRect(W/2-130,20,260,16);
+ ctx.fillStyle="white";ctx.font="bold 13px Arial";
+ ctx.fillText("REI DOS MORTOS",W/2-55,15);
+}
+
+function drawBarrels(){
+ barrels.forEach(b=>{
+  if(!b.alive)return;
+  let x=b.x-camera;
+  rect(x-16, b.y-35,32,35,"#8b351e");
+  rect(x-16,b.y-35,32,6,"#c66a32");
+  rect(x-16,b.y-10,32,5,"#444");
+  ctx.fillStyle="#ffcc33";ctx.font="bold 12px Arial";
+  ctx.fillText("!",x-3,b.y-17);
+ });
+}
+
+function drawGas(){
+ gases.forEach(g=>{
+  let x=g.x-camera;
+  let alpha=.3+Math.sin(frame*.08+g.phase)*.12;
+  ctx.fillStyle="rgba(80,220,70,"+alpha+")";
+  ctx.beginPath();
+  ctx.ellipse(x+g.w/2,g.y, g.w/2,25+Math.sin(frame*.1)*5,0,0,Math.PI*2);
+  ctx.fill();
+  ctx.fillStyle="#b5ff70";ctx.font="12px Arial";
+  ctx.fillText("GÁS TÓXICO",x+12,g.y-30);
+ });
+}
+
+function drawBullets(){
+ bullets.forEach(b=>{
+  ctx.fillStyle="#ffd54f";
+  ctx.fillRect(b.x-camera,b.y,13,4);
+  ctx.fillStyle="#fff";
+  ctx.fillRect(b.x-camera+8,b.y,5,2);
+ });
+}
+
+function drawParticles(){
+ particles.forEach(p=>{
+  ctx.globalAlpha=Math.max(0,p.life/30);
+  rect(p.x-camera,p.y,4,4,p.color);
+  ctx.globalAlpha=1;
+ });
+}
+
+function shoot(){
+ if(!running)return;
+ bullets.push({
+  x:player.x+(player.face>0?player.w:0),
+  y:player.y+22,vx:player.face*9,life:90
+ });
+}
+
+function explode(x,y){
+ for(let i=0;i<35;i++){
+  particles.push({x:x,y:y,vx:(Math.random()-.5)*9,vy:(Math.random()-.5)*9-3,life:30,color:["#ffcc33","#f44336","#777"][i%3]});
+ }
+ zombies.forEach(z=>{
+  if(z.alive&&Math.abs(z.x-x)<150){
+   z.hp-=5;
+   if(z.hp<=0){z.alive=false;kills++;}
+  }
+ });
+ if(boss&&Math.abs(boss.x-x)<160)boss.hp-=3;
+ if(Math.abs(player.x-x)<100)hurt();
  updateHUD();
 }
 
+function updateHUD(){
+ document.getElementById("phase").textContent="FASE "+(level+1)+" - "+levels[level].name;
+ document.getElementById("life").textContent="VIDA: "+"♥".repeat(Math.max(0,player.hp));
+ document.getElementById("kills").textContent="ELIMINADOS: "+kills;
+ document.getElementById("enemy").textContent="INIMIGOS: "+zombies.filter(z=>z.alive).length+(boss&&boss.hp>0?" + CHEFÃO":"");
+}
+
+function update(){
+ if(!running)return;
+ frame++;
+ const cfg=levels[level];
+
+ // Movimento do jogador
+ player.vx=0;
+ if(keys.ArrowLeft||keys.a||touch.left){player.vx=-4;player.face=-1;}
+ if(keys.ArrowRight||keys.d||touch.right){player.vx=4;player.face=1;}
+ player.x+=player.vx;
+ player.x=Math.max(0,Math.min(cfg.length-40,player.x));
+ if(jumpRequest&&player.ground){player.vy=-11;player.ground=false;}
+ jumpRequest=false;
+ player.vy+=.55;
+ player.y+=player.vy;
+ if(player.y+player.h>=440){player.y=440-player.h;player.vy=0;player.ground=true;}
+ if(player.inv>0)player.inv--;
+
+ if((keys.j||touch.shoot)&&frame%13===0)shoot();
+
+ // Câmera
+ camera=Math.max(0,Math.min(cfg.length-W,player.x-W*.38));
+
+ // Zumbis: perseguem e saltam
+ zombies.forEach(z=>{
+  if(!z.alive)return;
+  let dx=player.x-z.x;
+  let dist=Math.abs(dx);
+  let speed=cfg.speed;
+  if(z.type==="runner")speed*=1.65;
+  if(z.type==="armored")speed*=.65;
+  z.vx=dist>35?Math.sign(dx)*speed:0;
+  z.x+=z.vx;
+  if(z.vx!==0)z.jumpTimer--;
+
+  if(z.type==="jumper"||z.type==="runner"||z.type==="normal"){
+   if(z.jumpTimer<=0&&z.ground&&dist<450){
+    z.vy=z.type==="jumper"?-12:z.type==="runner"?-9:-7;
+    z.ground=false;
+    z.jumpTimer=z.type==="jumper"?65:110;
+   }
+  }
+  z.vy+=.5;
+  z.y+=z.vy;
+  if(z.y+z.h>=440){z.y=440-z.h;z.vy=0;z.ground=true;}
+  if(dist<38&&Math.abs(player.y-z.y)<45)hurt();
+ });
+
+ // Tiros
+ bullets.forEach(b=>{
+  b.x+=b.vx;b.life--;
+  zombies.forEach(z=>{
+   if(z.alive&&b.x>z.x&&b.x<z.x+z.w&&b.y>z.y&&b.y<z.y+z.h){
+    z.hp--;b.life=0;
+    if(z.hp<=0){z.alive=false;kills++;updateHUD();}
+   }
+  });
+  if(boss&&boss.hp>0&&b.x>boss.x&&b.x<boss.x+boss.w&&b.y>boss.y&&b.y<boss.y+boss.h){
+   boss.hp--;b.life=0;
+  }
+ });
+ bullets=bullets.filter(b=>b.life>0&&b.x>camera-100&&b.x<camera+W+100);
+
+ // Barris explosivos
+ barrels.forEach(b=>{
+  if(b.alive){
+   if(Math.abs(player.x-b.x)<25&&Math.abs(player.y+player.h-b.y)<55)hurt();
+   zombies.forEach(z=>{
+    if(z.alive&&Math.abs(z.x-b.x)<24){b.alive=false;explode(b.x,b.y-15);}
+   });
+   bullets.forEach(t=>{
+    if(t.life>0&&Math.abs(t.x-b.x)<25){b.alive=false;t.life=0;explode(b.x,b.y-15);}
+   });
+  }
+ });
+
+ // Gás tóxico
+ gases.forEach(g=>{
+  if(player.x+player.w>g.x&&player.x<g.x+g.w&&player.y+player.h>g.y-35&&player.y<g.y+g.h){
+   if(frame%35===0)hurt();
+  }
+ });
+
+ // Chefão
+ if(boss&&boss.hp>0){
+  let dx=player.x-boss.x;
+  boss.vx=Math.sign(dx)*1.2;
+  boss.x+=boss.vx;
+  boss.jump--;
+  if(boss.jump<=0&&boss.ground){
+   boss.vy=-13;boss.ground=false;boss.jump=100;
+  }
+  boss.vy+=.55;boss.y+=boss.vy;
+  if(boss.y+boss.h>=440){boss.y=440-boss.h;boss.vy=0;boss.ground=true;}
+  if(Math.abs(dx)<75&&Math.abs(player.y-boss.y)<120)hurt();
+  if(boss.hp<=0){
+   boss.hp=0;kills+=5;
+   for(let i=0;i<50;i++)particles.push({x:boss.x+Math.random()*70,y:boss.y+Math.random()*100,vx:(Math.random()-.5)*8,vy:-Math.random()*8,life:40,color:"#b7d65b"});
+   updateHUD();
+  }
+ }
+
+ // Partículas
+ particles.forEach(p=>{
+  p.x+=p.vx;p.y+=p.vy;p.vy+=.2;p.life--;
+ });
+ particles=particles.filter(p=>p.life>0);
+
+ // Saída
+ if(player.x>=door&&(!boss||boss.hp<=0)&&zombies.every(z=>!z.alive)){
+  nextLevel();
+ }
+}
+
+function drawDoor(){
+ let x=door-camera;
+ rect(x,340,55,100,"#171c1c");
+ rect(x+7,347,41,93,"#59604d");
+ rect(x+15,355,25,85,"#242a25");
+ ctx.fillStyle="#ffd54f";
+ ctx.font="bold 12px Arial";
+ ctx.fillText("SAÍDA",x+7,330);
+}
+
+function drawRain(){
+ ctx.strokeStyle="rgba(180,210,230,.45)";
+ ctx.lineWidth=1;
+ rain.forEach(r=>{
+  ctx.beginPath();
+  ctx.moveTo(r.x,r.y);
+  ctx.lineTo(r.x-4,r.y+12);
+  ctx.stroke();
+  r.x-=2;
+  r.y+=r.s;
+  if(r.y>H){r.y=-15;r.x=Math.random()*W;}
+  if(r.x<0)r.x=W;
+ });
+}
+
+function draw(){
+ drawBackground();
+ drawGround();
+ drawGas();
+ drawBarrels();
+ drawDoor();
+
+ zombies.forEach(z=>{if(z.alive)drawZombie(z);});
+ drawBoss();
+ drawBullets();
+ drawParticles();
+ drawPlayer();
+ drawRain();
+
+ // Escurecimento nas bordas
+ let shade=ctx.createRadialGradient(W/2,H/2,120,W/2,H/2,560);
+ shade.addColorStop(0,"rgba(0,0,0,0)");
+ shade.addColorStop(1,"rgba(0,0,0,.45)");
+ ctx.fillStyle=shade;
+ ctx.fillRect(0,0,W,H);
+
+ if(!running){
+  ctx.fillStyle="rgba(0,0,0,.45)";
+  ctx.fillRect(0,0,W,H);
+  ctx.fillStyle="white";
+  ctx.font="bold 27px Arial";
+  ctx.textAlign="center";
+  ctx.fillText(gameOver?"FIM DE JOGO":won?"VITÓRIA!":"LAST SURVIVOR",W/2,230);
+  ctx.textAlign="left";
+ }
+}
+
 function loop(){
- if(running)update();
+ update();
  draw();
  requestAnimationFrame(loop);
 }
 
-// Controles do teclado
-document.addEventListener("keydown",e=>{
- if(["ArrowLeft","ArrowRight","ArrowUp"," "].includes(e.key)){
-  e.preventDefault();
- }
-
- if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a"){
-  keys.left=true;
- }
-
- if(e.key==="ArrowRight"||e.key.toLowerCase()==="d"){
-  keys.right=true;
- }
-
- if(e.key===" "||e.key==="ArrowUp"||e.key.toLowerCase()==="w"){
-  if(!e.repeat)jumpRequest=true;
- }
-
- if(e.key.toLowerCase()==="j"){
-  keys.shoot=true;
- }
+// Teclado
+window.addEventListener("keydown",e=>{
+ const k=e.key.toLowerCase();
+ keys[k]=true;
+ keys[e.key]=true;
+ if([" ","arrowup","arrowleft","arrowright"].includes(k))e.preventDefault();
+ if(k===" "||k==="w"||k==="arrowup")jumpRequest=true;
+});
+window.addEventListener("keyup",e=>{
+ keys[e.key.toLowerCase()]=false;
+ keys[e.key]=false;
 });
 
-document.addEventListener("keyup",e=>{
- if(e.key==="ArrowLeft"||e.key.toLowerCase()==="a"){
-  keys.left=false;
- }
-
- if(e.key==="ArrowRight"||e.key.toLowerCase()==="d"){
-  keys.right=false;
- }
-
- if(e.key.toLowerCase()==="j"){
-  keys.shoot=false;
- }
-});
-
-// Controles de toque para celular
-function bindButton(id,action){
- let el=document.getElementById(id);
-
+// Controles de celular
+function bindButton(id,callback){
+ const el=document.getElementById(id);
  el.addEventListener("pointerdown",e=>{
   e.preventDefault();
   el.setPointerCapture(e.pointerId);
-  action(true);
+  callback(true);
  });
-
- el.addEventListener("pointerup",e=>{
+ const release=e=>{
   e.preventDefault();
-  action(false);
- });
-
- el.addEventListener("pointercancel",()=>action(false));
- el.addEventListener("lostpointercapture",()=>action(false));
+  callback(false);
+ };
+ el.addEventListener("pointerup",release);
+ el.addEventListener("pointercancel",release);
+ el.addEventListener("lostpointercapture",()=>callback(false));
 }
 
-bindButton("left",v=>keys.left=v);
-bindButton("right",v=>keys.right=v);
-bindButton("shoot",v=>keys.shoot=v);
+bindButton("left",v=>touch.left=v);
+bindButton("right",v=>touch.right=v);
+bindButton("shoot",v=>touch.shoot=v);
+bindButton("jump",v=>{if(v)jumpRequest=true;});
 
-bindButton("jump",v=>{
- if(v)jumpRequest=true;
-});
-
-// Preparação inicial
+// Inicialização
 makeLevel();
-document.getElementById("start").style.display="inline-block";
 loop();
-
 </script>
 </body>
 </html>
